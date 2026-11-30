@@ -119,6 +119,19 @@ describe("deployPacks", () => {
             { pack_id: newUuid, version: [1, 0, 0] },
         ]);
     });
+
+    it("removes the old copy when the project was renamed", async (t) => {
+        const { data, bp } = await setup(t);
+        await deployPacks(data, "old-name", [bp], new Set(["bp"]));
+
+        await deployPacks(data, "NewName", [bp], new Set(["bp"]));
+
+        assert.equal(await pathExists(join(data, "development_behavior_packs/old-name-bp")), false);
+        assert.equal(await pathExists(join(data, "development_behavior_packs/NewName-bp/manifest.json")), true);
+        assert.deepEqual(await readJson(join(data, "worlds/world/world_behavior_packs.json")), [
+            { pack_id: BP_UUID, version: [1, 0, 0] },
+        ]);
+    });
 });
 
 describe("findBuiltPacks", () => {

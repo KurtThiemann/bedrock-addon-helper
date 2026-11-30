@@ -117,11 +117,16 @@ export async function deployPacks(
         world[type] = world[type].filter((entry) => entry.pack_id !== uuid);
     };
 
-    // Clean up packs that left the project, or whose UUID changed.
+    // Clean up packs that left the project, or whose UUID or directory changed (e.g. a renamed project).
     for (const old of state.packs) {
         const current = packs.find((pack) => pack.name === old.name);
         const stillInProject = projectPacks.has(old.name);
-        if (!stillInProject || (current !== undefined && (current.uuid !== old.uuid || current.type !== old.type))) {
+        const replaced =
+            current !== undefined &&
+            (current.uuid !== old.uuid ||
+                current.type !== old.type ||
+                packDirectoryName(projectName, current) !== old.directory);
+        if (!stillInProject || replaced) {
             unregister(old.type, old.uuid);
             await rm(join(dataDir, packsDirectory(old.type), old.directory), { recursive: true, force: true });
             if (!stillInProject) {
@@ -133,7 +138,7 @@ export async function deployPacks(
     }
 
     for (const pack of packs) {
-        const directory = `${projectName}-${pack.name}`;
+        const directory = packDirectoryName(projectName, pack);
         const target = join(dataDir, packsDirectory(pack.type), directory);
         await rm(target, { recursive: true, force: true });
         await mkdir(join(dataDir, packsDirectory(pack.type)), { recursive: true });
@@ -159,6 +164,10 @@ export async function deployPacks(
         removed,
         packListChanged: !isDeepStrictEqual(before, world),
     };
+}
+
+function packDirectoryName(projectName: string, pack: DeployablePack): string {
+    return `${projectName}-${pack.name}`;
 }
 
 function packsDirectory(type: PackType): string {
