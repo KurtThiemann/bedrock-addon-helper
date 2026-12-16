@@ -21,6 +21,8 @@ export interface BundleScriptsOptions {
     debug: boolean;
     /** Plugins that run before the engine module handling. */
     plugins?: readonly esbuild.Plugin[];
+    /** Extra esbuild options from bah.json. They override bah's defaults, but not the options bah manages. */
+    esbuildOptions?: Readonly<Record<string, unknown>> | undefined;
 }
 
 export interface BundleScriptsResult {
@@ -39,6 +41,10 @@ export async function bundleScripts(options: BundleScriptsOptions): Promise<Bund
     let result: esbuild.BuildResult;
     try {
         result = await esbuild.build({
+            platform: "neutral",
+            mainFields: ["module", "main"],
+            target: SCRIPT_TARGET,
+            ...options.esbuildOptions,
             ...(typeof options.entry === "string"
                 ? { entryPoints: [options.entry] }
                 : { stdin: { ...options.entry, loader: "ts" } }),
@@ -46,9 +52,6 @@ export async function bundleScripts(options: BundleScriptsOptions): Promise<Bund
             absWorkingDir: options.workingDirectory,
             bundle: true,
             format: "esm",
-            platform: "neutral",
-            mainFields: ["module", "main"],
-            target: SCRIPT_TARGET,
             minify: !options.debug,
             sourcemap: options.debug ? "inline" : false,
             plugins: [...(options.plugins ?? []), engineModulesExternal],
@@ -58,6 +61,10 @@ export async function bundleScripts(options: BundleScriptsOptions): Promise<Bund
         if (isBuildFailure(error)) {
             const messages = await esbuild.formatMessages(error.errors, { kind: "error", color: false });
             throw new BahError(`Script build failed:\n${messages.join("").trimEnd()}`, { cause: error });
+        }
+        // esbuild rejects some invalid options, e.g. an unknown target, without a list of errors.
+        if (options.esbuildOptions && error instanceof Error) {
+            throw new BahError(`Script build failed: ${error.message}`, { cause: error });
         }
         throw error;
     }

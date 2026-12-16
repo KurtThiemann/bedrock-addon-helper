@@ -5,6 +5,7 @@ import { describe, it, type TestContext } from "node:test";
 import { strFromU8, unzipSync } from "fflate";
 import { addPack } from "../pack/pack-operations.ts";
 import { Project } from "../project/project.ts";
+import type { ScriptsConfig } from "../project/project-config.ts";
 import { createTempDir, writeFiles } from "../test-support/temp-dir.ts";
 import type { CommandRunner } from "../util/command-runner.ts";
 import { silentLogger } from "../util/logger.ts";
@@ -61,6 +62,10 @@ function build(project: Project, options: BuildOptions = {}, runner?: CommandRun
         logger: silentLogger,
         runner: runner ?? { run: () => Promise.reject(new Error("unexpected command")) },
     });
+}
+
+function setEsbuildOptions(project: Project, esbuild: ScriptsConfig["esbuild"]): void {
+    project.updatePack("main", (config) => ({ ...config, scripts: { entry: "scripts/main.ts", esbuild } }));
 }
 
 describe("buildProject", () => {
@@ -164,6 +169,36 @@ describe("buildProject", () => {
             assert.match(error.message, /greeting\.ts:1/);
             return true;
         });
+    });
+
+    it("passes the esbuild options of the pack to esbuild", async (t) => {
+        const project = await createProject(t);
+        // Like a library with a Node.js and a browser code path.
+        await writeFiles(join(project.paths.root, "packs/main"), {
+            "scripts/greeting.ts": [
+                "declare const process: unknown, require: (name: string) => { platform(): string };",
+                'export const greeting = typeof process === "undefined" ? "browser" : require("os").platform();',
+            ].join("\n"),
+        });
+        await assert.rejects(build(project), /Could not resolve "os"/);
+
+        setEsbuildOptions(project, { define: { process: "undefined" } });
+        const result = await build(project);
+
+        const main = result.packs.find((pack) => pack.pack.name === "main");
+        const script = await readFile(join(main?.outputDirectory ?? "", "scripts/main.js"), "utf8");
+        assert.match(script, /browser/);
+        assert.doesNotMatch(script, /platform/);
+    });
+
+    it("reports invalid esbuild options as build errors", async (t) => {
+        const project = await createProject(t);
+
+        setEsbuildOptions(project, { defines: {} });
+        await assert.rejects(build(project), /Script build failed:[\s\S]*Invalid option in build\(\) call: "defines"/);
+
+        setEsbuildOptions(project, { target: "es1" });
+        await assert.rejects(build(project), /Script build failed: Invalid target "es1"/);
     });
 
     it("fails if the manifest has no script module", async (t) => {

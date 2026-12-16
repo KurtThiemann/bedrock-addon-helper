@@ -104,4 +104,26 @@ describe("projectConfigSchema", () => {
         };
         assert.equal(issues(config).length, 1);
     });
+
+    describe("scripts.esbuild", () => {
+        const withEsbuild = (esbuild: unknown) => ({
+            name: "x",
+            packs: [{ name: "a", type: "behavior", path: "a", scripts: { entry: "scripts/main.ts", esbuild } }],
+        });
+
+        it("accepts esbuild options", () => {
+            assert.deepEqual(
+                issues(withEsbuild({ define: { DEBUG: "false" }, external: ["fs"], keepNames: true })),
+                [],
+            );
+        });
+
+        it("rejects options managed by bah and plugins", () => {
+            assert.deepEqual(issues(withEsbuild({ outfile: "x.js", sourcemap: false, plugins: [] })), [
+                "packs.0.scripts.esbuild.outfile: is managed by bah and can't be set",
+                "packs.0.scripts.esbuild.sourcemap: is managed by bah and can't be set",
+                "packs.0.scripts.esbuild.plugins: plugins can't be configured in bah.json",
+            ]);
+        });
+    });
 });
