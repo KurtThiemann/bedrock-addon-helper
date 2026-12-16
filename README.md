@@ -92,15 +92,36 @@ to use a different directory.
 }
 ```
 
-| Field                   | Description                                                                                                                                                                                                                                                 |
-| ----------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `name`                  | Project name. Used for artifact, pack directory, manifest and container names. Letters, digits, `_`, `-`.                                                                                                                                                   |
-| `packs[].name`          | Pack name, unique in the project.                                                                                                                                                                                                                           |
-| `packs[].type`          | `behavior` or `resource`.                                                                                                                                                                                                                                   |
-| `packs[].path`          | Pack directory relative to the project root. Not inside `build/`, `.bah/` or `node_modules/`.                                                                                                                                                               |
-| `packs[].bundle`        | Include the pack in the `.mcaddon`. Default `true`.                                                                                                                                                                                                         |
-| `packs[].dependencies`  | Other packs of the project this pack depends on. Written to the manifest with the dependency's current UUID and version on `link` and before every build. Dependencies on packs outside the project and module dependencies in the manifest are left alone. |
-| `packs[].scripts.entry` | Script entry point (`.js` or `.ts`) relative to the pack directory. Behavior packs only.                                                                                                                                                                    |
+| Field                     | Description                                                                                                                                                                                                                                                 |
+|---------------------------|-------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------|
+| `name`                    | Project name. Used for artifact, pack directory, manifest and container names. Letters, digits, `_`, `-`.                                                                                                                                                   |
+| `packs[].name`            | Pack name, unique in the project.                                                                                                                                                                                                                           |
+| `packs[].type`            | `behavior` or `resource`.                                                                                                                                                                                                                                   |
+| `packs[].path`            | Pack directory relative to the project root. Not inside `build/`, `.bah/` or `node_modules/`.                                                                                                                                                               |
+| `packs[].bundle`          | Include the pack in the `.mcaddon`. Default `true`.                                                                                                                                                                                                         |
+| `packs[].dependencies`    | Other packs of the project this pack depends on. Written to the manifest with the dependency's current UUID and version on `link` and before every build. Dependencies on packs outside the project and module dependencies in the manifest are left alone. |
+| `packs[].scripts.entry`   | Script entry point (`.js` or `.ts`) relative to the pack directory. Behavior packs only.                                                                                                                                                                    |
+| `packs[].scripts.esbuild` | Options for esbuild when bundling the scripts, see below.                                                                                                                                                                                                   |
+
+### esbuild options
+
+`scripts.esbuild` is passed to [esbuild](https://esbuild.github.io/api/) when the scripts of the pack are bundled, in
+normal and in test builds. For example, `define` replaces global names with constant expressions, which makes libraries
+usable that check for Node.js with `process`:
+
+```json
+"scripts": {
+    "entry": "scripts/main.ts",
+    "esbuild": {
+        "define": { "process": "undefined", "API_URL": "\"https://example.com\"" }
+    }
+}
+```
+
+- Values of `define` are JavaScript expressions, so strings need quotes inside the JSON string.
+- Relative paths, e.g. in `alias` or `inject`, are relative to the project root.
+- `platform` (`neutral`), `mainFields` (`module`, `main`) and `target` (`es2022`) can be overridden.
+- Output, format, minification and source map options are managed by `bah` and refused, as are `plugins`.
 
 ## Commands
 

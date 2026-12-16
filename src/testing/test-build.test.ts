@@ -41,6 +41,22 @@ async function createProject(t: TestContext, packageJson: object = {}): Promise<
 }
 
 describe("buildTests", () => {
+    it("uses the esbuild options of the pack", async (t) => {
+        const project = await createProject(t);
+        project.updatePack("bp", (config) => ({
+            ...config,
+            scripts: { entry: "scripts/main.ts", esbuild: { define: { ANSWER: '"from config"' } } },
+        }));
+        await writeFiles(join(project.paths.root, "packs/bp"), {
+            "scripts/main.ts": "declare const ANSWER: string;\nexport const ready: string = ANSWER;\n",
+        });
+
+        const result = await buildTests(project, {}, services);
+
+        const script = await readFile(result.packs.find((pack) => pack.testScript)?.testScript ?? "", "utf8");
+        assert.match(script, /ready = "from config"/);
+    });
+
     it("bundles the entry and the tests through the wrapper into build/test", async (t) => {
         const project = await createProject(t);
 

@@ -14,11 +14,48 @@ const RESERVED_DIRS: readonly string[] = [BUILD_DIR, STATE_DIR, "node_modules"];
 export const packTypeSchema = z.enum(["behavior", "resource"]);
 export type PackType = z.infer<typeof packTypeSchema>;
 
+/**
+ * esbuild options bah sets itself. Changing them would break deploying,
+ * debug builds or the source positions in test results.
+ */
+const MANAGED_ESBUILD_OPTIONS: ReadonlySet<string> = new Set([
+    "absWorkingDir",
+    "allowOverwrite",
+    "bundle",
+    "color",
+    "entryPoints",
+    "format",
+    "logLevel",
+    "metafile",
+    "minify",
+    "outExtension",
+    "outbase",
+    "outdir",
+    "outfile",
+    "sourcemap",
+    "splitting",
+    "stdin",
+    "write",
+]);
+
+/** Extra esbuild options. esbuild itself checks their names and values. */
+const esbuildOptionsSchema = z.record(z.string(), z.json()).superRefine((options, ctx) => {
+    for (const name of Object.keys(options)) {
+        if (MANAGED_ESBUILD_OPTIONS.has(name)) {
+            ctx.addIssue({ code: "custom", path: [name], message: "is managed by bah and can't be set" });
+        } else if (name === "plugins") {
+            ctx.addIssue({ code: "custom", path: [name], message: "plugins can't be configured in bah.json" });
+        }
+    }
+});
+
 export const scriptsConfigSchema = z.strictObject({
     /** Script entry point relative to the pack directory, e.g. `scripts/main.ts`. */
     entry: relativePathSchema.refine((path) => /\.[jt]s$/.test(path), {
         message: "must be a .js or .ts file",
     }),
+    /** Options passed to esbuild when bundling the scripts, e.g. `define`. */
+    esbuild: esbuildOptionsSchema.optional(),
 });
 export type ScriptsConfig = z.infer<typeof scriptsConfigSchema>;
 

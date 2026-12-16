@@ -204,6 +204,7 @@ async function writePackOutput(
             workingDirectory: project.paths.root,
             debug: script.debug,
             plugins: script.plugins,
+            esbuildOptions: pack.scripts?.esbuild,
         });
         warnings.push(...result.warnings);
     }
